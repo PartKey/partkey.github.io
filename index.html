@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PartKey: Unlocking Part-Level 3D Generation in Structured-Latent Models via Attention Probing</title>
+  <meta name="description" content="PartKey unlocks annotation-free, controllable part-level 3D generation from a frozen structured-latent image-to-3D generator via lightweight part probes and in-place part completion." />
+  <meta property="og:title" content="PartKey: Unlocking Part-Level 3D Generation via Attention Probing" />
+  <meta property="og:description" content="Annotation-free, controllable part-level 3D generation from a frozen structured-latent generator." />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="#top" class="nav-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 22V12M12 12L3 7M12 12l9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.5" fill="#2563eb"/>
+          </svg>
+        </span>
+        <span>PartKey</span>
+      </a>
+      <nav class="nav-links" aria-label="Page sections">
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#bibtex">BibTeX</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Title, Authors, Links -->
+    <section class="hero">
+      <div class="container container-medium">
+        <div class="hero-header">
+          <h1 class="paper-title">
+            <span class="title-accent">PartKey:</span> Unlocking Part-Level 3D Generation in Structured-Latent Models via Attention Probing
+          </h1>
+
+          <div class="authors-block">
+            <div class="authors-list">
+              <span class="author"><a href="#" class="author-link" data-author="hubert">Hubert Kompanowski</a><sup>1*</sup></span>
+              <span class="author"><a href="#" class="author-link" data-author="binhson">Binh-Son Hua</a><sup>1</sup></span>
+              <span class="author"><a href="#" class="author-link" data-author="raghudeep">Raghudeep Gadde</a><sup>2</sup></span>
+              <span class="author"><a href="#" class="author-link" data-author="varun">Varun Jampani</a><sup>2</sup></span>
+            </div>
+            <div class="affiliations">
+              <span><sup>1</sup>Trinity College Dublin</span>
+              <span class="sep">&middot;</span>
+              <span><sup>2</sup>Arcade AI</span>
+            </div>
+            <p class="author-note"><sup>*</sup>Work done during an internship at Arcade AI.</p>
+          </div>
+
+          <div class="action-buttons" role="group" aria-label="Paper resources">
+            <a id="btn-arxiv" href="https://arxiv.org/abs/2612.13905" class="btn btn-primary" target="_blank" rel="noopener">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+              <span>arXiv</span>
+            </a>
+
+            <a id="btn-pdf" href="https://arxiv.org/pdf/2612.13905" class="btn btn-secondary" target="_blank" rel="noopener">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>PDF</span>
+            </a>
+
+            <a href="#bibtex" class="btn btn-ghost">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 17h3l2-4V7H5v6h3l-2 4zm8 0h3l2-4V7h-6v6h3l-2 4z"/>
+              </svg>
+              <span>BibTeX</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Abstract -->
+    <section class="section section-alt" id="abstract">
+      <div class="container container-narrow">
+        <h2 class="section-title">Abstract</h2>
+        <p class="abstract-text">
+          Structured-latent 3D generators synthesize detailed objects from a single image, yet produce a single monolithic mesh without part structure. Existing part-level methods rely on 3D part annotations, which are scarce, costly to scale, and lock models into fixed conventions for segmentation and connectivity. Rather than training on 3D part datasets, we ask: <em>do pretrained object-level generators already understand parts?</em> We find that they do&mdash;without part supervision, cross-attention naturally separates both visible and occluded regions of each part, routing visible cells to their image region and occluded cells to their part's contour. Building on this insight, we introduce <strong>PartKey</strong>, unlocking annotation-free 3D part generation from a frozen backbone in two stages: lightweight <em>part probes</em> (0.004% of backbone parameters, trained solely on procedural primitives) distill internal features into full-resolution 3D segments, and <em>in-place part completion</em> reuses the frozen generator to reconstruct missing interiors within the surrounding object's spatial context. Keeping the backbone unmodified allows 2D masks and image editing to control part granularity, setting a new state-of-the-art on part-level 3D benchmarks while preserving open-world generalization.
+        </p>
+      </div>
+    </section>
+
+    <!-- Method Figure -->
+    <section class="section" id="method">
+      <div class="container container-medium">
+        <h2 class="section-title">Method</h2>
+        <figure class="figure-card">
+          <button class="zoomable-figure" data-src="assets/images/methods.jpg" data-caption="Overview of PartKey. Left: Frozen 2D priors extract image features and 2D part masks. Top: A standard pass of the frozen image-to-3D generator synthesizes the whole object. Middle: The attention probe reads cross-attention alongside 2D part masks to assign 3D cells to parts; the upsampling probe refines these assignments up to 1024^3 resolution. Bottom: The same frozen generator performs in-place part completion so all parts emerge whole and aligned in 3D space." aria-label="Expand method overview figure">
+            <img src="assets/images/methods.jpg" alt="Overview of the PartKey method" loading="lazy" />
+            <span class="zoom-hint" aria-hidden="true">Click to enlarge</span>
+          </button>
+          <figcaption>
+            <strong>Overview of PartKey.</strong>
+            <em>Left:</em> Frozen 2D priors extract image features and 2D part masks.
+            <em>Top:</em> A standard pass of the frozen image-to-3D generator synthesizes the whole object.
+            <em>Middle:</em> The <strong>attention probe</strong> reads cross-attention alongside 2D part masks to assign 3D cells to parts; the <strong>upsampling probe</strong> adaptively refines these assignments across decoder levels up to 1024&sup3; resolution.
+            <em>Bottom:</em> The same frozen generator performs <strong>in-place part completion</strong> for each part so all parts emerge whole and aligned in 3D space.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Quantitative Results Table -->
+    <section class="section section-alt" id="results">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Quantitative Results</h2>
+          <p class="section-subtitle">
+            PartKey outperforms eight part-supervised baselines on both benchmarks with zero 3D part annotations.
+          </p>
+        </div>
+
+        <div class="tabs-wrapper" data-tabs="tables">
+          <div class="tabs-bar" role="tablist" aria-label="Benchmark tables">
+            <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="pvx">PartVerse-XL (100)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="pot">PartObjaverse-Tiny (200)</button>
+          </div>
+
+          <!-- PartVerse-XL -->
+          <div class="tab-panel is-active" role="tabpanel" data-panel="pvx">
+            <div class="table-card">
+              <div class="table-scroll">
+                <table class="results-table">
+                  <thead>
+                    <tr>
+                      <th rowspan="2" class="col-method">Method</th>
+                      <th rowspan="2">3D Part<br/>Ann.</th>
+                      <th colspan="5" class="group-cell">Parts</th>
+                      <th colspan="4" class="group-cell">Object</th>
+                    </tr>
+                    <tr>
+                      <th>CD &darr;</th>
+                      <th>F &uarr;</th>
+                      <th>Surf. IoU &uarr;</th>
+                      <th>LPIPS &darr;</th>
+                      <th>CLIP &uarr;</th>
+                      <th>CD &darr;</th>
+                      <th>F &uarr;</th>
+                      <th>LPIPS &darr;</th>
+                      <th>CLIP &uarr;</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="col-method">PartCrafter<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>210.3</td><td>0.318</td><td>0.184</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>70.3</td><td>0.759</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">PartPacker<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>149.7</td><td>0.385</td><td>0.236</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>40.1</td><td>0.908</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">TRELLIS.2 + P3-SAM + X-Part<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>84.0</td><td>0.701</td><td>0.392</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>31.3</td><td>0.941</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">TRELLIS.2 + P3-SAM + HoloPart<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>91.3</td><td>0.676</td><td>0.400</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>36.6</td><td>0.920</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr class="row-divider">
+                      <td class="col-method">TRELLIS.2 + SegviGen</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>87.7</td><td>0.709</td><td class="second">0.479</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td class="second">31.2</td><td class="best">0.942</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">AutoPartGen</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>99.7</td><td>0.646</td><td>0.449</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>44.5</td><td>0.888</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">OmniPart + FullPart</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>87.2</td><td>0.666</td><td>0.408</td><td>0.285</td><td class="second">0.788</td>
+                      <td>46.0</td><td>0.875</td><td>0.114</td><td>0.864</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">OmniPart</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td class="second">77.0</td><td class="second">0.710</td><td>0.467</td><td class="second">0.273</td><td>0.786</td>
+                      <td>35.3</td><td>0.917</td><td class="second">0.099</td><td class="second">0.871</td>
+                    </tr>
+                    <tr class="row-ours">
+                      <td class="col-method"><strong>PartKey (Ours)</strong></td>
+                      <td><span class="ann-no">&cross;</span></td>
+                      <td class="best">56.0</td><td class="best">0.800</td><td class="best">0.556</td><td class="best">0.245</td><td class="best">0.803</td>
+                      <td class="best">30.9</td><td class="second">0.941</td><td class="best">0.087</td><td class="best">0.902</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="table-note">
+                <sup>*</sup> Image-only input (without 2D part masks). &mdash; Untextured geometry-only baseline. CD is Chamfer Distance (&times;10&sup3;); F is F-score at &tau; = 0.05. <strong>Bold</strong> = best, <span class="second">underlined</span> = second best.
+              </p>
+            </div>
+          </div>
+
+          <!-- PartObjaverse-Tiny -->
+          <div class="tab-panel" role="tabpanel" data-panel="pot">
+            <div class="table-card">
+              <div class="table-scroll">
+                <table class="results-table">
+                  <thead>
+                    <tr>
+                      <th rowspan="2" class="col-method">Method</th>
+                      <th rowspan="2">3D Part<br/>Ann.</th>
+                      <th colspan="5" class="group-cell">Parts</th>
+                      <th colspan="4" class="group-cell">Object</th>
+                    </tr>
+                    <tr>
+                      <th>CD &darr;</th>
+                      <th>F &uarr;</th>
+                      <th>Surf. IoU &uarr;</th>
+                      <th>LPIPS &darr;</th>
+                      <th>CLIP &uarr;</th>
+                      <th>CD &darr;</th>
+                      <th>F &uarr;</th>
+                      <th>LPIPS &darr;</th>
+                      <th>CLIP &uarr;</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="col-method">PartCrafter<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>239.7</td><td>0.295</td><td>0.172</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>71.4</td><td>0.760</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">PartPacker<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>157.4</td><td>0.369</td><td>0.222</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>42.1</td><td>0.905</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">TRELLIS.2 + P3-SAM + X-Part<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>112.1</td><td>0.621</td><td>0.335</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>35.7</td><td>0.930</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">TRELLIS.2 + P3-SAM + HoloPart<sup>*</sup></td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>120.6</td><td>0.598</td><td>0.344</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>44.6</td><td>0.898</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr class="row-divider">
+                      <td class="col-method">TRELLIS.2 + SegviGen</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>101.2</td><td class="second">0.679</td><td class="second">0.441</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td class="best">33.8</td><td class="best">0.935</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">AutoPartGen</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>112.0</td><td>0.605</td><td>0.398</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>48.0</td><td>0.876</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">OmniPart + FullPart</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td>96.1</td><td>0.623</td><td>0.366</td><td>0.289</td><td>0.780</td>
+                      <td>47.3</td><td>0.866</td><td>0.128</td><td>0.852</td>
+                    </tr>
+                    <tr>
+                      <td class="col-method">OmniPart</td>
+                      <td><span class="ann-yes">&check;</span></td>
+                      <td class="second">82.4</td><td>0.673</td><td>0.433</td><td class="second">0.270</td><td class="second">0.784</td>
+                      <td>35.5</td><td>0.917</td><td class="second">0.112</td><td class="second">0.858</td>
+                    </tr>
+                    <tr class="row-ours">
+                      <td class="col-method"><strong>PartKey (Ours)</strong></td>
+                      <td><span class="ann-no">&cross;</span></td>
+                      <td class="best">77.8</td><td class="best">0.739</td><td class="best">0.498</td><td class="best">0.236</td><td class="best">0.795</td>
+                      <td class="second">34.8</td><td class="second">0.932</td><td class="best">0.098</td><td class="best">0.887</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="table-note">
+                PartKey achieves the best part-level geometry and visual appearance across every metric on PartObjaverse-Tiny without any 3D part annotations.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BibTeX -->
+    <section class="section" id="bibtex">
+      <div class="container container-narrow">
+        <div class="bibtex-header">
+          <h2 class="section-title">BibTeX</h2>
+          <button class="btn btn-secondary btn-sm" id="copy-bibtex" type="button">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span id="copy-bibtex-label">Copy</span>
+          </button>
+        </div>
+        <pre class="bibtex-box"><code id="bibtex-code">@article{kompanowski2026partkey,
+  title   = {PartKey: Unlocking Part-Level 3D Generation in Structured-Latent Models via Attention Probing},
+  author  = {Kompanowski, Hubert and Hua, Binh-Son and Gadde, Raghudeep and Jampani, Varun},
+  journal = {arXiv preprint arXiv:2612.13905},
+  year    = {2026}
+}</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <div class="lightbox-dialog">
+      <button class="lightbox-close" type="button" data-close-lightbox aria-label="Close enlarged image">&times;</button>
+      <img id="lightbox-img" src="" alt="" />
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
