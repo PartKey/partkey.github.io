@@ -264,6 +264,16 @@ code {
   color: var(--border-strong);
 }
 
+.affiliation-link {
+  color: inherit;
+  transition: color 0.15s ease;
+}
+
+.affiliation-link:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .author-note {
   margin: 6px 0 0;
   font-size: 0.84rem;
