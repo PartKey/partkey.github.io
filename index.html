@@ -32,6 +32,7 @@
         <span>PartKey</span>
       </a>
       <nav class="nav-links" aria-label="Page sections">
+        <a href="#video">Video</a>
         <a href="#abstract">Abstract</a>
         <a href="#method">Method</a>
         <a href="#results">Results</a>
@@ -41,7 +42,7 @@
   </header>
 
   <main id="top">
-    <!-- Hero: Title, Authors, Links -->
+    <!-- Hero: Title, Authors, Links & Video -->
     <section class="hero">
       <div class="container container-medium">
         <div class="hero-header">
@@ -84,12 +85,31 @@
               <span>PDF</span>
             </a>
 
+            <a href="#video" class="btn btn-secondary">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span>Video</span>
+            </a>
+
             <a href="#bibtex" class="btn btn-ghost">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M6 17h3l2-4V7H5v6h3l-2 4zm8 0h3l2-4V7h-6v6h3l-2 4z"/>
               </svg>
               <span>BibTeX</span>
             </a>
+          </div>
+        </div>
+
+        <!-- YouTube Video Embed -->
+        <div class="video-block" id="video">
+          <div class="video-shell" id="video-container">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/PS0X2hu5u-w?rel=0&modestbranding=1"
+              title="PartKey Overview Video"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
           </div>
         </div>
       </div>
@@ -105,15 +125,82 @@
       </div>
     </section>
 
-    <!-- Method Figure -->
+    <!-- Interactive Method Diagram -->
     <section class="section" id="method">
       <div class="container container-medium">
-        <h2 class="section-title">Method</h2>
-        <figure class="figure-card">
-          <button class="zoomable-figure" data-src="assets/images/methods.jpg" data-caption="Overview of PartKey. Left: Frozen 2D priors extract image features and 2D part masks. Top: A standard pass of the frozen image-to-3D generator synthesizes the whole object. Middle: The attention probe reads cross-attention alongside 2D part masks to assign 3D cells to parts; the upsampling probe refines these assignments up to 1024^3 resolution. Bottom: The same frozen generator performs in-place part completion so all parts emerge whole and aligned in 3D space." aria-label="Expand method overview figure">
+        <div class="section-header">
+          <h2 class="section-title">Method</h2>
+          <p class="section-subtitle">
+            Click <strong>Attention probe</strong>, <strong>Upsampling probe</strong>, or <strong>Part completion</strong> directly on the diagram below to inspect detailed architectures.
+          </p>
+        </div>
+
+        <figure class="figure-card method-interactive-card">
+          <div class="method-stage">
             <img src="assets/images/methods.jpg" alt="Overview of the PartKey method" loading="lazy" />
-            <span class="zoom-hint" aria-hidden="true">Click to enlarge</span>
-          </button>
+
+            <!-- Clickable Hotspots over the 3 module boxes -->
+            <button
+              type="button"
+              class="method-hotspot hotspot-orange"
+              data-module="attention"
+              style="left: 32.4%; top: 46.2%; width: 11.9%; height: 10.0%;"
+              aria-label="Inspect Attention Probe detailed diagram"
+              aria-expanded="false"
+            >
+              <span class="hotspot-ping" aria-hidden="true"></span>
+              <span class="hotspot-tooltip">Inspect Attention Probe</span>
+            </button>
+
+            <button
+              type="button"
+              class="method-hotspot hotspot-orange"
+              data-module="upsampling"
+              style="left: 67.0%; top: 46.2%; width: 14.0%; height: 10.0%;"
+              aria-label="Inspect Upsampling Probe detailed diagram"
+              aria-expanded="false"
+            >
+              <span class="hotspot-ping" aria-hidden="true"></span>
+              <span class="hotspot-tooltip">Inspect Upsampling Probe</span>
+            </button>
+
+            <button
+              type="button"
+              class="method-hotspot hotspot-blue"
+              data-module="completion"
+              style="left: 59.6%; top: 81.4%; width: 12.0%; height: 10.0%;"
+              aria-label="Inspect In-Place Part Completion detailed diagram"
+              aria-expanded="false"
+            >
+              <span class="hotspot-ping" aria-hidden="true"></span>
+              <span class="hotspot-tooltip">Inspect Part Completion</span>
+            </button>
+          </div>
+
+          <!-- Quick-select pills for discoverability & mobile -->
+          <div class="method-controls" role="group" aria-label="Inspect detailed module diagrams">
+            <span class="method-controls-label">Inspect module:</span>
+            <button type="button" class="module-pill pill-orange" data-module="attention">Attention Probe</button>
+            <button type="button" class="module-pill pill-orange" data-module="upsampling">Upsampling Probe</button>
+            <button type="button" class="module-pill pill-blue" data-module="completion">Part Completion</button>
+          </div>
+
+          <!-- Expandable Detail Diagram Drawer -->
+          <div class="method-detail" id="method-detail" hidden>
+            <div class="method-detail-header">
+              <div>
+                <span class="detail-badge" id="detail-badge"></span>
+                <h3 class="detail-title" id="detail-title"></h3>
+              </div>
+              <button type="button" class="detail-close" id="detail-close" aria-label="Close detailed diagram">&times;</button>
+            </div>
+            <p class="detail-desc" id="detail-desc"></p>
+            <button type="button" class="zoomable-figure" id="detail-zoom-btn" data-src="" data-caption="" aria-label="Expand detailed diagram">
+              <img id="detail-img" src="" alt="" />
+              <span class="zoom-hint" aria-hidden="true">Click to enlarge</span>
+            </button>
+          </div>
+
           <figcaption>
             <strong>Overview of PartKey.</strong>
             <em>Left:</em> Frozen 2D priors extract image features and 2D part masks.
