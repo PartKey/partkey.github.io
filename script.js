@@ -2,7 +2,7 @@
  * PartKey Project Page Configuration
  */
 const SITE_CONFIG = {
-  youtubeVideoId: "PS0X2hu5u-w",
+  youtubeVideoId: "8pJZOwglab4",
   arxivUrl: "https://arxiv.org/abs/2612.13905",
   paperPdfUrl: "https://arxiv.org/pdf/2612.13905",
 
