@@ -7,9 +7,9 @@ const SITE_CONFIG = {
 
   // Optional author homepage URLs
   authors: {
-    hubert: "",
+    hubert: "https://kompanowski.com",
     binhson: "https://sonhua.github.io/",
-    raghudeep: "https://raghudeep.github.io/",
+    raghudeep: "https://scholar.google.com/citations?user=zeOmOScAAAAJ&hl=en",
     varun: "https://varunjampani.github.io/",
   },
 };
