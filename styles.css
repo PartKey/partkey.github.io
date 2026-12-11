@@ -1214,6 +1214,15 @@ code {
   align-items: center;
 }
 
+.lightbox-title {
+  margin: 2px 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+}
+
 .lightbox-dialog img {
   max-width: 100%;
   max-height: calc(92vh - 96px);

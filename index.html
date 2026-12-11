@@ -124,7 +124,7 @@
         <div class="section-header">
           <h2 class="section-title">Method</h2>
           <p class="section-subtitle">
-            Click <strong>Attention probe</strong>, <strong>Upsampling probe</strong>, or <strong>Part completion</strong> directly on the diagram below to inspect detailed architectures.
+            Click <strong>Attention probe</strong>, <strong>Upsampling probe</strong>, or <strong>Part completion</strong> on the diagram to view details.
           </p>
         </div>
 
@@ -172,26 +172,10 @@
 
           <!-- Quick-select pills for discoverability & mobile -->
           <div class="method-controls" role="group" aria-label="Inspect detailed module diagrams">
-            <span class="method-controls-label">Inspect module:</span>
+            <span class="method-controls-label">Details:</span>
             <button type="button" class="module-pill pill-orange" data-module="attention">Attention Probe</button>
             <button type="button" class="module-pill pill-orange" data-module="upsampling">Upsampling Probe</button>
             <button type="button" class="module-pill pill-blue" data-module="completion">Part Completion</button>
-          </div>
-
-          <!-- Expandable Detail Diagram Drawer -->
-          <div class="method-detail" id="method-detail" hidden>
-            <div class="method-detail-header">
-              <div>
-                <span class="detail-badge" id="detail-badge"></span>
-                <h3 class="detail-title" id="detail-title"></h3>
-              </div>
-              <button type="button" class="detail-close" id="detail-close" aria-label="Close detailed diagram">&times;</button>
-            </div>
-            <p class="detail-desc" id="detail-desc"></p>
-            <button type="button" class="zoomable-figure" id="detail-zoom-btn" data-src="" data-caption="" aria-label="Expand detailed diagram">
-              <img id="detail-img" src="" alt="" />
-              <span class="zoom-hint" aria-hidden="true">Click to enlarge</span>
-            </button>
           </div>
 
           <figcaption>
@@ -427,9 +411,10 @@
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="lightbox-backdrop" data-close-lightbox></div>
     <div class="lightbox-dialog">
-      <button class="lightbox-close" type="button" data-close-lightbox aria-label="Close enlarged image">&times;</button>
+      <button class="lightbox-close" type="button" data-close-lightbox aria-label="Close popup">&times;</button>
+      <h3 id="lightbox-title" class="lightbox-title" hidden></h3>
       <img id="lightbox-img" src="" alt="" />
-      <p id="lightbox-caption" class="lightbox-caption"></p>
+      <p id="lightbox-caption" class="lightbox-caption" hidden></p>
     </div>
   </div>
 
