@@ -1191,6 +1191,7 @@ code {
 
 .lightbox.is-open {
   display: flex;
+  cursor: zoom-out;
 }
 
 .lightbox-backdrop {

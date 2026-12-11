@@ -123,9 +123,7 @@ function initLightboxAndHotspots() {
     });
   });
 
-  lightbox.querySelectorAll("[data-close-lightbox]").forEach((el) => {
-    el.addEventListener("click", close);
-  });
+  lightbox.addEventListener("click", close);
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && lightbox.classList.contains("is-open")) {
