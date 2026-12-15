@@ -165,7 +165,7 @@ class PartViewport {
     this.onPartSelect(nextIdx, this.parts.length);
   }
 
-  async loadModel(modelMeta, { resetCamera = true } = {}) {
+  async loadModel(modelMeta, { resetCamera = true, preserveTransform = false } = {}) {
     const gltf = await loadGLB(modelMeta.glb);
     this.clearModel();
 
@@ -246,12 +246,20 @@ class PartViewport {
       });
     }
 
-    // Center & scale rootGroup uniformly to a pleasant unit radius
-    const box = new THREE.Box3().setFromObject(sceneClone);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z) || 1;
-    const scale = 1.26 / maxDim;
+    // Center & scale rootGroup uniformly (or lock to the base variant's transform when swapping variants)
+    let center, scale;
+    if (preserveTransform && this.lockedCenter && this.lockedScale) {
+      center = this.lockedCenter;
+      scale = this.lockedScale;
+    } else {
+      const box = new THREE.Box3().setFromObject(sceneClone);
+      center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      scale = 1.26 / maxDim;
+      this.lockedCenter = center.clone();
+      this.lockedScale = scale;
+    }
 
     sceneClone.position.sub(center);
     this.rootGroup.rotation.set(0, THREE.MathUtils.degToRad(modelMeta.rotY || 0), 0);
@@ -577,14 +585,14 @@ async function init3DSections() {
 
     let activeCtrlTab = 'masks';
 
-    const selectControlVariant = async (variant, { resetCamera = false } = {}) => {
+    const selectControlVariant = async (variant, { resetCamera = false, preserveTransform = false } = {}) => {
       ctrlVariantsEl.querySelectorAll('.ctrl-card').forEach((c) => {
         c.classList.toggle('is-active', c.dataset.variant === variant.id);
       });
       if (ctrlIsoBadge) ctrlIsoBadge.hidden = true;
       if (ctrlLoader) ctrlLoader.hidden = false;
       try {
-        await ctrlViewport.loadModel(variant.model, { resetCamera });
+        await ctrlViewport.loadModel(variant.model, { resetCamera, preserveTransform });
         ctrlViewport.setExplode(Number(ctrlSlider?.value || 0) / 100);
       } finally {
         if (ctrlLoader) ctrlLoader.hidden = true;
@@ -639,8 +647,10 @@ async function init3DSections() {
           <span class="ctrl-card-label">${v.label}</span>
           <span class="ctrl-card-sub">${v.sub}</span>
         `;
-        // Preserve camera when switching variants within the same object!
-        card.addEventListener('click', () => selectControlVariant(v, { resetCamera: false }));
+        // Preserve camera, scale, and center when switching variants within the same object!
+        card.addEventListener('click', () =>
+          selectControlVariant(v, { resetCamera: false, preserveTransform: true })
+        );
         ctrlVariantsEl.appendChild(card);
       });
 
