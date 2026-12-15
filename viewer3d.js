@@ -169,6 +169,12 @@ class PartViewport {
     const gltf = await loadGLB(modelMeta.glb);
     this.clearModel();
 
+    // Reset rootGroup transform before measuring sceneClone so previous model's scale never leaks into Box3!
+    this.rootGroup.position.set(0, 0, 0);
+    this.rootGroup.rotation.set(0, 0, 0);
+    this.rootGroup.scale.setScalar(1);
+    this.rootGroup.updateMatrixWorld(true);
+
     // Clone scene so Explorer & Comparison can share cached GLBs safely
     const sceneClone = gltf.scene.clone(true);
     this.rootGroup.add(sceneClone);
