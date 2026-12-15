@@ -498,7 +498,7 @@ code {
 
 .section-header {
   text-align: center;
-  max-width: 740px;
+  max-width: 100%;
   margin: 0 auto 34px;
 }
 
@@ -515,6 +515,7 @@ code {
   margin: 0;
   font-size: 1.02rem;
   color: var(--text-secondary);
+  text-wrap: balance;
 }
 
 /* Abstract & Method Titles */
@@ -532,9 +533,180 @@ code {
    Interactive 3D Part Explorer & Synced Comparisons
    ========================================================================== */
 
+#showcase .section-header,
 #explorer .section-header,
+#control .section-header,
 #comparisons .section-header {
   max-width: 100%;
+}
+
+/* Unified Showcase Tabs */
+.showcase-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.showcase-panel {
+  display: none;
+}
+
+.showcase-panel.is-active {
+  display: block;
+  animation: fadeIn 0.2s ease;
+}
+
+/* Interactive 2D Control Layout */
+.ctrl-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ctrl-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ctrl-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.ctrl-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.ctrl-input-thumb {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ctrl-input-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ctrl-input-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.ctrl-input-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ctrl-variants-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  flex: 1;
+}
+
+.ctrl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.ctrl-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.ctrl-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.ctrl-card-img-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.ctrl-card-img-wrap.is-dark-bg {
+  background: #0f172a;
+}
+
+.ctrl-card-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ctrl-card-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ctrl-card-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .ctrl-layout {
+    grid-template-columns: 1fr;
+  }
+  .ctrl-variants-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .ctrl-variants-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .viewer-shell {
@@ -554,12 +726,16 @@ code {
   scrollbar-width: thin;
 }
 
-#explorer .thumb-strip {
-  justify-content: center;
-}
-
 .thumb-strip .thumb-btn {
   flex: 0 0 112px;
+}
+
+.thumb-strip .thumb-btn:first-child {
+  margin-left: auto;
+}
+
+.thumb-strip .thumb-btn:last-child {
+  margin-right: auto;
 }
 
 .thumb-strip-4 {

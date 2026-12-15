@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <script type="importmap">
     {
       "imports": {
@@ -45,8 +45,7 @@
       <nav class="nav-links" aria-label="Page sections">
         <a href="#video">Video</a>
         <a href="#abstract">Abstract</a>
-        <!-- <a href="#explorer">3D Results</a> -->
-        <a href="#comparisons">Comparisons</a>
+        <a href="#showcase">Interactive 3D</a>
         <a href="#method">Method</a>
         <a href="#results">Tables</a>
         <a href="#bibtex">BibTeX</a>
@@ -131,129 +130,181 @@
       </div>
     </section>
 
-    <!-- Interactive 3D Results (hidden for now)
-    <section class="section" id="explorer">
+    <!-- Unified Interactive 3D Showcase -->
+    <section class="section" id="showcase">
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title">Interactive 3D Results</h2>
-          <p class="section-subtitle">
-            Explore <strong>PartKey</strong> outputs in 3D: orbit freely, drag <strong>Explode</strong> to inspect completed interiors, or <strong>click any part</strong> to isolate it.
+          <h2 class="section-title">Interactive 3D Showcase</h2>
+          <p class="section-subtitle" id="showcase-subtitle">
+            Compare <strong>PartKey (Ours)</strong> against part-supervised baselines, or test 2D mask granularity and image-editing control in 3D.
           </p>
         </div>
 
         <div class="viewer-shell">
-          <div class="thumb-strip" id="explorer-thumbs" role="group" aria-label="Select 3D object"></div>
+          <!-- Unified 3-Tab Bar -->
+          <div class="showcase-tabs" role="tablist" aria-label="Interactive 3D views">
+            <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-showcase-tab="comparisons">
+              3D Comparisons
+            </button>
+            <!-- <button type="button" class="tab-btn" role="tab" aria-selected="false" data-showcase-tab="results">Our 3D Results</button> -->
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-showcase-tab="masks">
+              2D Mask Control
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-showcase-tab="edits">
+              2D Edit Control
+            </button>
+          </div>
 
-          <div class="explorer-grid">
-            <aside class="input-panel">
-              <div class="panel-top-row">
-                <div class="segmented" role="group" aria-label="Input view mode">
-                  <button type="button" class="seg-btn is-active" data-exp-input="input">Input</button>
-                  <button type="button" class="seg-btn" data-exp-input="masks">2D Masks</button>
+          <!-- Panel 1: Synced 3D Comparisons -->
+          <div class="showcase-panel is-active" role="tabpanel" data-showcase-panel="comparisons" id="comparisons">
+            <div class="thumb-strip thumb-strip-4" id="cmp-thumbs" role="group" aria-label="Select comparison object"></div>
+
+            <div class="cmp-baseline-bar-wrap">
+              <span class="cmp-label">Baseline:</span>
+              <div class="baseline-pills" id="cmp-baseline-bar" role="group" aria-label="Select baseline method"></div>
+            </div>
+
+            <div class="cmp-stage-grid">
+              <div class="cmp-viewport-card">
+                <div class="viewport-header">
+                  <span class="vp-title vp-ours">PartKey (Ours)</span>
+                </div>
+                <div class="canvas-stage cmp-canvas-stage">
+                  <canvas id="cmp-ours-canvas"></canvas>
+                  <div class="canvas-loader" id="cmp-ours-loader">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Loading Ours&hellip;</span>
+                  </div>
+                  <div class="cmp-input-inset" title="Input image">
+                    <img id="cmp-input-img" src="" alt="Input image" />
+                    <span>Input</span>
+                  </div>
+                  <button type="button" class="cam-reset-btn" id="cmp-reset-cam" title="Reset camera view">Reset view</button>
                 </div>
               </div>
-              <div class="input-preview-box">
-                <img id="explorer-input-img" src="" alt="Input image" />
-              </div>
-              <p class="input-meta" id="explorer-part-count">&nbsp;</p>
-              <p class="input-tip">Tip: Click any part in 3D to isolate it and inspect its sealed interior.</p>
-            </aside>
 
-            <div class="canvas-panel">
-              <div class="canvas-stage">
-                <canvas id="explorer-canvas"></canvas>
-                <div class="canvas-loader" id="explorer-loader">
-                  <span class="spinner" aria-hidden="true"></span>
-                  <span>Loading 3D parts&hellip;</span>
+              <div class="cmp-viewport-card">
+                <div class="viewport-header">
+                  <span class="vp-title" id="cmp-base-title">Baseline</span>
+                  <span class="vp-tag" id="cmp-base-tag">Textured</span>
                 </div>
-                <div class="isolate-pill" id="explorer-isolate-pill" hidden>
-                  <span>Isolating Part</span>
-                  <button type="button" id="explorer-show-all">Show all</button>
-                </div>
-                <button type="button" class="cam-reset-btn" id="explorer-reset-cam" title="Reset camera view">Reset view</button>
-              </div>
-
-              <div class="viewer-toolbar">
-                <div class="explode-control">
-                  <label for="explorer-explode">Explode</label>
-                  <input type="range" id="explorer-explode" min="0" max="100" value="0" />
-                  <span class="explode-val" id="explorer-explode-val">0%</span>
-                  <button type="button" class="mini-toggle is-active" id="explorer-auto-btn" title="Auto-rotate and explode">Auto Rotate</button>
-                </div>
-                <div class="segmented" role="group" aria-label="3D appearance">
-                  <button type="button" class="seg-btn is-active" data-exp-mode="textured">Textured</button>
-                  <button type="button" class="seg-btn" data-exp-mode="colored">Part Colors</button>
+                <div class="canvas-stage cmp-canvas-stage">
+                  <canvas id="cmp-base-canvas"></canvas>
+                  <div class="canvas-loader" id="cmp-base-loader">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Loading baseline&hellip;</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    -->
 
-    <!-- Synced Side-by-Side 3D Comparisons -->
-    <section class="section" id="comparisons">
-      <div class="container">
-        <div class="section-header">
-          <h2 class="section-title">Interactive 3D Comparisons</h2>
-          <p class="section-subtitle">
-            Compare <strong>PartKey (Ours)</strong> against part-supervised baselines with synchronized cameras and a shared explode slider.
-          </p>
-        </div>
-
-        <div class="viewer-shell">
-          <div class="thumb-strip thumb-strip-4" id="cmp-thumbs" role="group" aria-label="Select comparison object"></div>
-
-          <div class="cmp-baseline-bar-wrap">
-            <span class="cmp-label">Baseline:</span>
-            <div class="baseline-pills" id="cmp-baseline-bar" role="group" aria-label="Select baseline method"></div>
-          </div>
-
-          <div class="cmp-stage-grid">
-            <div class="cmp-viewport-card">
-              <div class="viewport-header">
-                <span class="vp-title vp-ours">PartKey (Ours)</span>
+            <div class="viewer-toolbar cmp-bottom-toolbar">
+              <div class="explode-control">
+                <label for="cmp-explode">Explode</label>
+                <input type="range" id="cmp-explode" min="0" max="100" value="0" />
+                <span class="explode-val" id="cmp-explode-val">0%</span>
+                <button type="button" class="mini-toggle is-active" id="cmp-auto-btn" aria-pressed="true" title="Auto-rotate and explode">Auto Rotate</button>
               </div>
-              <div class="canvas-stage cmp-canvas-stage">
-                <canvas id="cmp-ours-canvas"></canvas>
-                <div class="canvas-loader" id="cmp-ours-loader">
-                  <span class="spinner" aria-hidden="true"></span>
-                  <span>Loading Ours&hellip;</span>
-                </div>
-                <div class="cmp-input-inset" title="Input image">
-                  <img id="cmp-input-img" src="" alt="Input image" />
-                  <span>Input</span>
-                </div>
-                <button type="button" class="cam-reset-btn" id="cmp-reset-cam" title="Reset camera view">Reset view</button>
-              </div>
-            </div>
-
-            <div class="cmp-viewport-card">
-              <div class="viewport-header">
-                <span class="vp-title" id="cmp-base-title">Baseline</span>
-                <span class="vp-tag" id="cmp-base-tag">Textured</span>
-              </div>
-              <div class="canvas-stage cmp-canvas-stage">
-                <canvas id="cmp-base-canvas"></canvas>
-                <div class="canvas-loader" id="cmp-base-loader">
-                  <span class="spinner" aria-hidden="true"></span>
-                  <span>Loading baseline&hellip;</span>
-                </div>
+              <div class="segmented" role="group" aria-label="Comparison appearance">
+                <button type="button" class="seg-btn is-active" data-cmp-mode="textured" aria-pressed="true">Textured</button>
+                <button type="button" class="seg-btn" data-cmp-mode="colored" aria-pressed="false">Part Colors</button>
               </div>
             </div>
           </div>
 
-          <div class="viewer-toolbar cmp-bottom-toolbar">
-            <div class="explode-control">
-              <label for="cmp-explode">Explode</label>
-              <input type="range" id="cmp-explode" min="0" max="100" value="0" />
-              <span class="explode-val" id="cmp-explode-val">0%</span>
-              <button type="button" class="mini-toggle is-active" id="cmp-auto-btn" aria-pressed="true" title="Auto-rotate and explode">Auto Rotate</button>
+          <!-- Panel 2: Our 3D Results -->
+          <div class="showcase-panel" role="tabpanel" data-showcase-panel="results" id="explorer">
+            <div class="thumb-strip" id="explorer-thumbs" role="group" aria-label="Select 3D object"></div>
+
+            <div class="explorer-grid">
+              <aside class="input-panel">
+                <div class="panel-top-row">
+                  <div class="segmented" role="group" aria-label="Input view mode">
+                    <button type="button" class="seg-btn is-active" data-exp-input="input">Input</button>
+                    <button type="button" class="seg-btn" data-exp-input="masks">2D Masks</button>
+                  </div>
+                </div>
+                <div class="input-preview-box">
+                  <img id="explorer-input-img" src="" alt="Input image" />
+                </div>
+                <p class="input-meta" id="explorer-part-count">&nbsp;</p>
+                <p class="input-tip">Tip: Click any part in 3D to isolate it and inspect its sealed interior.</p>
+              </aside>
+
+              <div class="canvas-panel">
+                <div class="canvas-stage">
+                  <canvas id="explorer-canvas"></canvas>
+                  <div class="canvas-loader" id="explorer-loader">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Loading 3D parts&hellip;</span>
+                  </div>
+                  <div class="isolate-pill" id="explorer-isolate-pill" hidden>
+                    <span>Isolating Part</span>
+                    <button type="button" id="explorer-show-all">Show all</button>
+                  </div>
+                  <button type="button" class="cam-reset-btn" id="explorer-reset-cam" title="Reset camera view">Reset view</button>
+                </div>
+
+                <div class="viewer-toolbar">
+                  <div class="explode-control">
+                    <label for="explorer-explode">Explode</label>
+                    <input type="range" id="explorer-explode" min="0" max="100" value="0" />
+                    <span class="explode-val" id="explorer-explode-val">0%</span>
+                    <button type="button" class="mini-toggle is-active" id="explorer-auto-btn" aria-pressed="true" title="Auto-rotate and explode">Auto Rotate</button>
+                  </div>
+                  <div class="segmented" role="group" aria-label="3D appearance">
+                    <button type="button" class="seg-btn is-active" data-exp-mode="textured" aria-pressed="true">Textured</button>
+                    <button type="button" class="seg-btn" data-exp-mode="colored" aria-pressed="false">Part Colors</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="segmented" role="group" aria-label="Comparison appearance">
-              <button type="button" class="seg-btn is-active" data-cmp-mode="textured" aria-pressed="true">Textured</button>
-              <button type="button" class="seg-btn" data-cmp-mode="colored" aria-pressed="false">Part Colors</button>
+          </div>
+
+          <!-- Panel 3 & 4 (shared control stage for 2D Mask Control & 2D Edit Control) -->
+          <div class="showcase-panel" role="tabpanel" data-showcase-panel="control" id="control">
+            <div class="ctrl-layout">
+              <aside class="ctrl-sidebar">
+                <div class="ctrl-input-row">
+                  <div class="ctrl-input-thumb">
+                    <img id="ctrl-input-img" src="" alt="Input image" />
+                  </div>
+                  <div class="ctrl-input-info">
+                    <span class="ctrl-input-label">Input Image</span>
+                    <p class="ctrl-input-hint" id="ctrl-hint">Select a 2D mask below to re-partition the 3D object in place.</p>
+                  </div>
+                </div>
+
+                <div class="ctrl-variants-grid" id="ctrl-variants" role="group" aria-label="Select 2D control variant"></div>
+              </aside>
+
+              <div class="canvas-panel">
+                <div class="canvas-stage">
+                  <canvas id="ctrl-canvas"></canvas>
+                  <div class="canvas-loader" id="ctrl-loader">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Loading 3D model&hellip;</span>
+                  </div>
+                  <div class="isolate-pill" id="ctrl-isolate-pill" hidden>
+                    <span>Isolating Part</span>
+                    <button type="button" id="ctrl-show-all">Show all</button>
+                  </div>
+                  <button type="button" class="cam-reset-btn" id="ctrl-reset-cam" title="Reset camera view">Reset view</button>
+                </div>
+
+                <div class="viewer-toolbar">
+                  <div class="explode-control">
+                    <label for="ctrl-explode" id="ctrl-explode-label">Explode</label>
+                    <input type="range" id="ctrl-explode" min="0" max="100" value="0" />
+                    <span class="explode-val" id="ctrl-explode-val">0%</span>
+                    <button type="button" class="mini-toggle is-active" id="ctrl-auto-btn" aria-pressed="true" title="Auto-rotate and animate">Auto Rotate</button>
+                  </div>
+                  <div class="segmented" role="group" aria-label="Control 3D appearance">
+                    <button type="button" class="seg-btn is-active" data-ctrl-mode="textured" aria-pressed="true">Textured</button>
+                    <button type="button" class="seg-btn" data-ctrl-mode="colored" aria-pressed="false">Part Colors</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -553,6 +604,6 @@
   </div>
 
   <script src="script.js?v=3"></script>
-  <script type="module" src="viewer3d.js?v=10"></script>
+  <script type="module" src="viewer3d.js?v=19"></script>
 </body>
 </html>

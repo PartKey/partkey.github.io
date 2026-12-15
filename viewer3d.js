@@ -49,24 +49,33 @@ class PartViewport {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Soft studio environment + balanced key/fill lights
+    // Bright, even 360° studio lighting + camera-mounted soft fill so back/dark wood stay crisp
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 1.45;
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xdbe4f0, 0.7);
-    this.scene.add(hemi);
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+    this.scene.add(this.ambientLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-    keyLight.position.set(3, 5, 4);
-    this.scene.add(keyLight);
+    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8eef6, 1.05);
+    this.scene.add(this.hemiLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe0ecff, 0.45);
-    fillLight.position.set(-4, 2, -3);
-    this.scene.add(fillLight);
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    this.keyLight.position.set(3, 5, 4);
+    this.scene.add(this.keyLight);
+
+    this.backFill = new THREE.DirectionalLight(0xf5f8ff, 0.95);
+    this.backFill.position.set(-4, 4, -4);
+    this.scene.add(this.backFill);
+
+    this.camFill = new THREE.DirectionalLight(0xffffff, 0.72);
+    this.camFill.position.set(0.8, 1.2, 2.0);
+    this.camera.add(this.camFill);
+    this.scene.add(this.camera);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
@@ -180,8 +189,9 @@ class PartViewport {
       );
       const colorMat = new THREE.MeshStandardMaterial({
         color: partColor,
-        roughness: 0.48,
-        metalness: 0.06,
+        roughness: 0.62,
+        metalness: 0.04,
+        envMapIntensity: 0.25,
         side: THREE.DoubleSide,
       });
       const ghostMat = new THREE.MeshStandardMaterial({
@@ -200,14 +210,16 @@ class PartViewport {
           if (child.geometry && !child.geometry.attributes.normal) {
             child.geometry.computeVertexNormals();
           }
-          // Fix alphaMode='BLEND' depth-sorting see-through artifacts on solid (non-glass) parts
-          if (!partInfo.glass && child.material) {
+          if (child.material) {
             const mats = Array.isArray(child.material) ? child.material : [child.material];
             mats.forEach((m) => {
-              m.transparent = false;
-              m.depthWrite = true;
-              m.opacity = 1;
-              m.alphaTest = 0;
+              if (!partInfo.glass) {
+                m.transparent = false;
+                m.depthWrite = true;
+                m.opacity = 1;
+                m.alphaTest = 0;
+              }
+              if ('envMapIntensity' in m) m.envMapIntensity = 1.45;
               m.needsUpdate = true;
             });
           }
@@ -219,7 +231,15 @@ class PartViewport {
         name: partInfo.name,
         node,
         basePos: node.position.clone(),
+        baseQuat: node.quaternion.clone(),
         offset: new THREE.Vector3(...(partInfo.offset || [0, 0, 0])),
+        hinge: partInfo.hinge
+          ? {
+              pivot: new THREE.Vector3(...partInfo.hinge.pivot),
+              axis: new THREE.Vector3(...partInfo.hinge.axis).normalize(),
+              maxAngleRad: THREE.MathUtils.degToRad(partInfo.hinge.maxAngleDeg),
+            }
+          : null,
         colorMat,
         ghostMat,
         origMaterials,
@@ -243,17 +263,32 @@ class PartViewport {
     this.setExplode(this.explodeAmount);
 
     if (resetCamera) {
+      // Frame the object using its bounding sphere at ~50% explode so thin objects (e.g. SMG)
+      // fill the viewport while tall exploded objects still stay comfortably inside.
+      const prevExplode = this.explodeAmount;
+      this.setExplode(0.5);
+      const fitBox = new THREE.Box3().setFromObject(this.rootGroup);
+      const fitCenter = fitBox.getCenter(new THREE.Vector3());
+      const fitSphere = fitBox.getBoundingSphere(new THREE.Sphere());
+      this.setExplode(prevExplode);
+
+      const r = Math.max(fitSphere.radius, 0.32);
+      const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (this.camera.aspect || 1.5));
+      const minFov = Math.min(vFov, hFov);
+      const dist = THREE.MathUtils.clamp((r / Math.sin(minFov / 2)) * 0.92, 1.35, 3.15);
+
       const yawDeg = modelMeta.view?.yaw ?? 215;
       const pitchDeg = Math.max(10, Math.min(35, (modelMeta.view?.pitch ?? 14) + 10));
       const az = THREE.MathUtils.degToRad(yawDeg - 180);
       const el = THREE.MathUtils.degToRad(pitchDeg);
-      const dist = 2.95;
+
+      this.defaultTarget.copy(fitCenter);
       this.defaultCamPos.set(
-        dist * Math.cos(el) * Math.sin(az),
-        dist * Math.sin(el),
-        dist * Math.cos(el) * Math.cos(az)
+        fitCenter.x + dist * Math.cos(el) * Math.sin(az),
+        fitCenter.y + dist * Math.sin(el),
+        fitCenter.z + dist * Math.cos(el) * Math.cos(az)
       );
-      this.defaultTarget.set(0, 0, 0);
       this.resetCamera();
     }
   }
@@ -288,7 +323,16 @@ class PartViewport {
   setExplode(t) {
     this.explodeAmount = t;
     for (const p of this.parts) {
-      p.node.position.copy(p.basePos).addScaledVector(p.offset, t);
+      if (p.hinge) {
+        const angle = p.hinge.maxAngleRad * t;
+        const q = new THREE.Quaternion().setFromAxisAngle(p.hinge.axis, angle);
+        const rel = p.basePos.clone().sub(p.hinge.pivot).applyQuaternion(q);
+        p.node.position.copy(p.hinge.pivot).add(rel);
+        p.node.quaternion.copy(q).multiply(p.baseQuat);
+      } else {
+        p.node.position.copy(p.basePos).addScaledVector(p.offset, t);
+        if (p.baseQuat) p.node.quaternion.copy(p.baseQuat);
+      }
     }
   }
 
@@ -304,6 +348,24 @@ class PartViewport {
 
   applyMaterials() {
     const useColorMat = this.colorMode === 'colored' || !this.modelTextured;
+
+    // Separate lighting presets: rich studio clay shading for Part Colors vs. bright 360° fill for Textured PBR
+    if (useColorMat) {
+      this.renderer.toneMappingExposure = 0.96;
+      this.ambientLight.intensity = 0.14;
+      this.hemiLight.intensity = 0.55;
+      this.keyLight.intensity = 0.95;
+      this.backFill.intensity = 0.45;
+      this.camFill.intensity = 0.22;
+    } else {
+      this.renderer.toneMappingExposure = 1.24;
+      this.ambientLight.intensity = 0.42;
+      this.hemiLight.intensity = 1.05;
+      this.keyLight.intensity = 1.05;
+      this.backFill.intensity = 0.95;
+      this.camFill.intensity = 0.72;
+    }
+
     this.parts.forEach((p, idx) => {
       const isGhost = this.isolatedIndex !== -1 && idx !== this.isolatedIndex;
       p.node.traverse((child) => {
@@ -337,6 +399,9 @@ async function init3DSections() {
   const viewports = [];
   let autoExplode = true;
   let autoPhase = -Math.PI / 2;
+  let ctrlAutoExplode = true;
+  let ctrlAutoPhase = -Math.PI / 2;
+  let ctrlViewport = null;
   let cmpAutoExplode = true;
   let cmpAutoPhase = -Math.PI / 2;
   let cmpOursVP = null;
@@ -345,6 +410,8 @@ async function init3DSections() {
 
   const explorerSlider = document.getElementById('explorer-explode');
   const explorerVal = document.getElementById('explorer-explode-val');
+  const ctrlSlider = document.getElementById('ctrl-explode');
+  const ctrlVal = document.getElementById('ctrl-explode-val');
 
   /* --- 1. Interactive 3D Part Explorer --- */
   const expCanvas = document.getElementById('explorer-canvas');
@@ -374,11 +441,6 @@ async function init3DSections() {
       },
     });
     expViewport.controls.autoRotate = autoExplode;
-    expViewport.controls.addEventListener('start', () => {
-      autoExplode = false;
-      expViewport.controls.autoRotate = false;
-      if (expAutoBtn) expAutoBtn.classList.remove('is-active');
-    });
     viewports.push(expViewport);
 
     const selectExplorerItem = async (item) => {
@@ -421,11 +483,9 @@ async function init3DSections() {
     // Explode slider
     if (explorerSlider) {
       explorerSlider.addEventListener('input', () => {
-        autoExplode = false;
-        expViewport.controls.autoRotate = false;
-        if (expAutoBtn) expAutoBtn.classList.remove('is-active');
         const v = Number(explorerSlider.value) / 100;
         expViewport.setExplode(v);
+        autoPhase = Math.asin(Math.max(-1, Math.min(1, v * 2 - 1)));
         if (explorerVal) explorerVal.textContent = `${explorerSlider.value}%`;
       });
     }
@@ -477,20 +537,168 @@ async function init3DSections() {
       expResetBtn.addEventListener('click', () => expViewport.resetCamera());
     }
 
-    // Load first item lazily when section approaches viewport
+    // Load first item lazily when Results tab is opened
+    window.__loadExplorerTab = () => {
+      if (!expLoaded) {
+        expLoaded = true;
+        selectExplorerItem(manifest.explorer[0]);
+      }
+      setTimeout(() => expViewport.resize(), 20);
+    };
     let expLoaded = false;
-    const expSection = document.getElementById('explorer');
-    const expObs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !expLoaded) {
-          expLoaded = true;
-          expObs.disconnect();
-          selectExplorerItem(manifest.explorer[0]);
+  }
+
+  /* --- 1b. Interactive 2D Control (Mask Granularity & Image Editing) --- */
+  const ctrlCanvas = document.getElementById('ctrl-canvas');
+  const ctrlLoader = document.getElementById('ctrl-loader');
+  const ctrlVariantsEl = document.getElementById('ctrl-variants');
+  const ctrlInputImg = document.getElementById('ctrl-input-img');
+  const ctrlHint = document.getElementById('ctrl-hint');
+  const ctrlSubtitle = document.getElementById('ctrl-subtitle');
+  const ctrlIsoBadge = document.getElementById('ctrl-isolate-pill');
+  const ctrlIsoReset = document.getElementById('ctrl-show-all');
+  const ctrlAutoBtn = document.getElementById('ctrl-auto-btn');
+  const ctrlResetBtn = document.getElementById('ctrl-reset-cam');
+
+  if (ctrlCanvas && manifest.control) {
+    ctrlViewport = new PartViewport(ctrlCanvas, {
+      onPartSelect: (idx, total) => {
+        if (!ctrlIsoBadge) return;
+        if (idx === -1) {
+          ctrlIsoBadge.hidden = true;
+        } else {
+          ctrlIsoBadge.hidden = false;
+          ctrlIsoBadge.querySelector('span').textContent = `Isolating Part ${idx + 1} of ${total}`;
         }
       },
-      { rootMargin: '300px' }
-    );
-    if (expSection) expObs.observe(expSection);
+    });
+    ctrlViewport.controls.autoRotate = ctrlAutoExplode;
+    viewports.push(ctrlViewport);
+
+    let activeCtrlTab = 'masks';
+
+    const selectControlVariant = async (variant, { resetCamera = false } = {}) => {
+      ctrlVariantsEl.querySelectorAll('.ctrl-card').forEach((c) => {
+        c.classList.toggle('is-active', c.dataset.variant === variant.id);
+      });
+      if (ctrlIsoBadge) ctrlIsoBadge.hidden = true;
+      if (ctrlLoader) ctrlLoader.hidden = false;
+      try {
+        await ctrlViewport.loadModel(variant.model, { resetCamera });
+        ctrlViewport.setExplode(Number(ctrlSlider?.value || 0) / 100);
+      } finally {
+        if (ctrlLoader) ctrlLoader.hidden = true;
+      }
+    };
+
+    const selectControlTab = async (tabKey) => {
+      const cfg = manifest.control[tabKey];
+      if (!cfg) return;
+      activeCtrlTab = tabKey;
+
+      document.querySelectorAll('[data-ctrl-tab]').forEach((b) => {
+        const isActive = b.dataset.ctrlTab === tabKey;
+        b.classList.toggle('is-active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+
+      if (ctrlSubtitle) ctrlSubtitle.textContent = cfg.subtitle;
+      if (ctrlInputImg) {
+        ctrlInputImg.src = cfg.input;
+        ctrlInputImg.alt = `${cfg.title} input image`;
+      }
+      const defaultMode = tabKey === 'masks' ? 'colored' : 'textured';
+      document.querySelectorAll('[data-ctrl-mode]').forEach((b) => {
+        const isActive = b.dataset.ctrlMode === defaultMode;
+        b.classList.toggle('is-active', isActive);
+        b.setAttribute('aria-pressed', String(isActive));
+      });
+      ctrlViewport.setColorMode(defaultMode);
+
+      const ctrlLabel = document.getElementById('ctrl-explode-label');
+      if (ctrlLabel) {
+        ctrlLabel.textContent = tabKey === 'edits' ? 'Open Lid' : 'Explode';
+      }
+      if (ctrlHint) {
+        ctrlHint.textContent =
+          tabKey === 'masks'
+            ? 'Click a 2D mask below to re-decompose the 3D robot in place.'
+            : 'Click an edited 2D tray image below, then open the suitcase lid to inspect the interior.';
+      }
+
+      ctrlVariantsEl.innerHTML = '';
+      cfg.variants.forEach((v) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ctrl-card';
+        card.dataset.variant = v.id;
+        card.innerHTML = `
+          <div class="ctrl-card-img-wrap ${tabKey === 'masks' ? 'is-dark-bg' : ''}">
+            <img src="${v.thumb}" alt="${v.label}" loading="lazy" />
+          </div>
+          <span class="ctrl-card-label">${v.label}</span>
+          <span class="ctrl-card-sub">${v.sub}</span>
+        `;
+        // Preserve camera when switching variants within the same object!
+        card.addEventListener('click', () => selectControlVariant(v, { resetCamera: false }));
+        ctrlVariantsEl.appendChild(card);
+      });
+
+      await selectControlVariant(cfg.variants[0], { resetCamera: true });
+    };
+
+    document.querySelectorAll('[data-ctrl-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => selectControlTab(btn.dataset.ctrlTab));
+    });
+
+    if (ctrlSlider) {
+      ctrlSlider.addEventListener('input', () => {
+        const v = Number(ctrlSlider.value) / 100;
+        ctrlViewport.setExplode(v);
+        ctrlAutoPhase = Math.asin(Math.max(-1, Math.min(1, v * 2 - 1)));
+        if (ctrlVal) ctrlVal.textContent = `${ctrlSlider.value}%`;
+      });
+    }
+
+    if (ctrlAutoBtn) {
+      ctrlAutoBtn.addEventListener('click', () => {
+        ctrlAutoExplode = !ctrlAutoExplode;
+        ctrlViewport.controls.autoRotate = ctrlAutoExplode;
+        ctrlAutoBtn.classList.toggle('is-active', ctrlAutoExplode);
+        ctrlAutoBtn.setAttribute('aria-pressed', String(ctrlAutoExplode));
+        if (ctrlAutoExplode) {
+          ctrlAutoPhase = Math.asin(Math.max(-1, Math.min(1, ctrlViewport.explodeAmount * 2 - 1)));
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-ctrl-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.ctrlMode;
+        document.querySelectorAll('[data-ctrl-mode]').forEach((b) => {
+          const isActive = b === btn;
+          b.classList.toggle('is-active', isActive);
+          b.setAttribute('aria-pressed', String(isActive));
+        });
+        ctrlViewport.setColorMode(mode);
+      });
+    });
+
+    if (ctrlIsoReset) {
+      ctrlIsoReset.addEventListener('click', () => {
+        ctrlViewport.setIsolatedPart(-1);
+        if (ctrlIsoBadge) ctrlIsoBadge.hidden = true;
+      });
+    }
+
+    if (ctrlResetBtn) {
+      ctrlResetBtn.addEventListener('click', () => ctrlViewport.resetCamera());
+    }
+
+    window.__loadControlTab = (tabKey) => {
+      selectControlTab(tabKey);
+      setTimeout(() => ctrlViewport.resize(), 20);
+    };
   }
 
   /* --- 2. Synced Side-by-Side 3D Comparison --- */
@@ -516,16 +724,6 @@ async function init3DSections() {
       onCameraChange: (src) => cmpOursVP && cmpOursVP.copyCameraFrom(src),
     });
     cmpOursVP.controls.autoRotate = cmpAutoExplode;
-    const stopCmpAuto = () => {
-      cmpAutoExplode = false;
-      cmpOursVP.controls.autoRotate = false;
-      if (cmpAutoBtn) {
-        cmpAutoBtn.classList.remove('is-active');
-        cmpAutoBtn.setAttribute('aria-pressed', 'false');
-      }
-    };
-    cmpOursVP.controls.addEventListener('start', stopCmpAuto);
-    cmpBaseVP.controls.addEventListener('start', stopCmpAuto);
     viewports.push(cmpOursVP, cmpBaseVP);
 
     let activeCmpItem = null;
@@ -621,10 +819,10 @@ async function init3DSections() {
 
     if (cmpExplodeSlider) {
       cmpExplodeSlider.addEventListener('input', () => {
-        stopCmpAuto();
         const v = Number(cmpExplodeSlider.value) / 100;
         cmpOursVP.setExplode(v);
         cmpBaseVP.setExplode(v);
+        cmpAutoPhase = Math.asin(Math.max(-1, Math.min(1, v * 2 - 1)));
         if (cmpExplodeVal) cmpExplodeVal.textContent = `${cmpExplodeSlider.value}%`;
       });
     }
@@ -664,9 +862,9 @@ async function init3DSections() {
       });
     }
 
-    // Lazy load comparison when scrolled near
+    // Lazy load comparison when showcase scrolls into view
     let cmpLoaded = false;
-    const cmpSection = document.getElementById('comparisons');
+    const showcaseSection = document.getElementById('showcase');
     const cmpObs = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && !cmpLoaded) {
@@ -677,8 +875,49 @@ async function init3DSections() {
       },
       { rootMargin: '300px' }
     );
-    if (cmpSection) cmpObs.observe(cmpSection);
+    if (showcaseSection) cmpObs.observe(showcaseSection);
+
+    window.__resizeCmpTab = () => {
+      setTimeout(() => {
+        cmpOursVP.resize();
+        cmpBaseVP.resize();
+      }, 20);
+    };
   }
+
+  /* --- Unified Showcase Tab Switcher --- */
+  const showcaseTabs = document.querySelectorAll('[data-showcase-tab]');
+  const showcasePanels = document.querySelectorAll('[data-showcase-panel]');
+  const showcaseSub = document.getElementById('showcase-subtitle');
+  const TAB_SUBTITLES = {
+    comparisons: 'Compare <strong>PartKey (Ours)</strong> against part-supervised baselines with synchronized cameras and a shared explode slider.',
+    results: 'Explore <strong>PartKey</strong> outputs in 3D: orbit freely, drag <strong>Explode</strong> to inspect interiors, or <strong>click any part</strong> to isolate it.',
+    masks: 'Same input image, three 2D part masks &mdash; switch levels to re-decompose the 3D robot from coarse to fine without retraining.',
+    edits: 'Edit a single 2D part image to control hidden interior geometry &mdash; open the suitcase lid to see the interior change in 3D.',
+  };
+
+  showcaseTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.showcaseTab;
+      const targetPanel = tab === 'masks' || tab === 'edits' ? 'control' : tab;
+
+      showcaseTabs.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      showcasePanels.forEach((p) => {
+        p.classList.toggle('is-active', p.dataset.showcasePanel === targetPanel);
+      });
+      if (showcaseSub && TAB_SUBTITLES[tab]) {
+        showcaseSub.innerHTML = TAB_SUBTITLES[tab];
+      }
+
+      if (tab === 'comparisons' && window.__resizeCmpTab) window.__resizeCmpTab();
+      if (tab === 'results' && window.__loadExplorerTab) window.__loadExplorerTab();
+      if ((tab === 'masks' || tab === 'edits') && window.__loadControlTab) window.__loadControlTab(tab);
+    });
+  });
 
   /* --- Shared Animation Loop --- */
   function animate(now) {
@@ -692,6 +931,14 @@ async function init3DSections() {
       expViewport.setExplode(t);
       if (explorerSlider) explorerSlider.value = String(Math.round(t * 100));
       if (explorerVal) explorerVal.textContent = `${Math.round(t * 100)}%`;
+    }
+
+    if (ctrlAutoExplode && ctrlViewport) {
+      ctrlAutoPhase += dt * 1.15;
+      const t = (Math.sin(ctrlAutoPhase) + 1) * 0.5;
+      ctrlViewport.setExplode(t);
+      if (ctrlSlider) ctrlSlider.value = String(Math.round(t * 100));
+      if (ctrlVal) ctrlVal.textContent = `${Math.round(t * 100)}%`;
     }
 
     if (cmpAutoExplode && cmpOursVP && cmpBaseVP) {
