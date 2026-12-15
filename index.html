@@ -7,13 +7,24 @@
   <meta name="description" content="PartKey unlocks annotation-free, controllable part-level 3D generation from a frozen structured-latent image-to-3D generator via lightweight part probes and in-place part completion." />
   <meta property="og:title" content="PartKey: Unlocking Part-Level 3D Generation via Attention Probing" />
   <meta property="og:description" content="Annotation-free, controllable part-level 3D generation from a frozen structured-latent generator." />
+  <meta property="og:image" content="https://partkey.github.io/assets/images/teaser.jpg" />
   <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://partkey.github.io/assets/images/teaser.jpg" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=9" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <header class="site-nav">
@@ -34,8 +45,10 @@
       <nav class="nav-links" aria-label="Page sections">
         <a href="#video">Video</a>
         <a href="#abstract">Abstract</a>
+        <!-- <a href="#explorer">3D Results</a> -->
+        <a href="#comparisons">Comparisons</a>
         <a href="#method">Method</a>
-        <a href="#results">Results</a>
+        <a href="#results">Tables</a>
         <a href="#bibtex">BibTeX</a>
       </nav>
     </div>
@@ -52,10 +65,10 @@
 
           <div class="authors-block">
             <div class="authors-list">
-              <span class="author"><a href="#" class="author-link" data-author="hubert">Hubert Kompanowski</a><sup>1*</sup></span>
-              <span class="author"><a href="#" class="author-link" data-author="binhson">Binh-Son Hua</a><sup>1</sup></span>
-              <span class="author"><a href="#" class="author-link" data-author="raghudeep">Raghudeep Gadde</a><sup>2</sup></span>
-              <span class="author"><a href="#" class="author-link" data-author="varun">Varun Jampani</a><sup>2</sup></span>
+              <span class="author"><a href="https://kompanowski.com" class="author-link" data-author="hubert" target="_blank" rel="noopener">Hubert Kompanowski</a><sup>1*</sup></span>
+              <span class="author"><a href="https://sonhua.github.io/" class="author-link" data-author="binhson" target="_blank" rel="noopener">Binh-Son Hua</a><sup>1</sup></span>
+              <span class="author"><a href="https://scholar.google.com/citations?user=zeOmOScAAAAJ&hl=en" class="author-link" data-author="raghudeep" target="_blank" rel="noopener">Raghudeep Gadde</a><sup>2</sup></span>
+              <span class="author"><a href="https://varunjampani.github.io/" class="author-link" data-author="varun" target="_blank" rel="noopener">Varun Jampani</a><sup>2</sup></span>
             </div>
             <div class="affiliations">
               <span><sup>1</sup>Trinity College Dublin</span>
@@ -118,13 +131,142 @@
       </div>
     </section>
 
+    <!-- Interactive 3D Results (hidden for now)
+    <section class="section" id="explorer">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Interactive 3D Results</h2>
+          <p class="section-subtitle">
+            Explore <strong>PartKey</strong> outputs in 3D: orbit freely, drag <strong>Explode</strong> to inspect completed interiors, or <strong>click any part</strong> to isolate it.
+          </p>
+        </div>
+
+        <div class="viewer-shell">
+          <div class="thumb-strip" id="explorer-thumbs" role="group" aria-label="Select 3D object"></div>
+
+          <div class="explorer-grid">
+            <aside class="input-panel">
+              <div class="panel-top-row">
+                <div class="segmented" role="group" aria-label="Input view mode">
+                  <button type="button" class="seg-btn is-active" data-exp-input="input">Input</button>
+                  <button type="button" class="seg-btn" data-exp-input="masks">2D Masks</button>
+                </div>
+              </div>
+              <div class="input-preview-box">
+                <img id="explorer-input-img" src="" alt="Input image" />
+              </div>
+              <p class="input-meta" id="explorer-part-count">&nbsp;</p>
+              <p class="input-tip">Tip: Click any part in 3D to isolate it and inspect its sealed interior.</p>
+            </aside>
+
+            <div class="canvas-panel">
+              <div class="canvas-stage">
+                <canvas id="explorer-canvas"></canvas>
+                <div class="canvas-loader" id="explorer-loader">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>Loading 3D parts&hellip;</span>
+                </div>
+                <div class="isolate-pill" id="explorer-isolate-pill" hidden>
+                  <span>Isolating Part</span>
+                  <button type="button" id="explorer-show-all">Show all</button>
+                </div>
+                <button type="button" class="cam-reset-btn" id="explorer-reset-cam" title="Reset camera view">Reset view</button>
+              </div>
+
+              <div class="viewer-toolbar">
+                <div class="explode-control">
+                  <label for="explorer-explode">Explode</label>
+                  <input type="range" id="explorer-explode" min="0" max="100" value="0" />
+                  <span class="explode-val" id="explorer-explode-val">0%</span>
+                  <button type="button" class="mini-toggle is-active" id="explorer-auto-btn" title="Auto-rotate and explode">Auto Rotate</button>
+                </div>
+                <div class="segmented" role="group" aria-label="3D appearance">
+                  <button type="button" class="seg-btn is-active" data-exp-mode="textured">Textured</button>
+                  <button type="button" class="seg-btn" data-exp-mode="colored">Part Colors</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    -->
+
+    <!-- Synced Side-by-Side 3D Comparisons -->
+    <section class="section" id="comparisons">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Interactive 3D Comparisons</h2>
+          <p class="section-subtitle">
+            Compare <strong>PartKey (Ours)</strong> against part-supervised baselines with synchronized cameras and a shared explode slider.
+          </p>
+        </div>
+
+        <div class="viewer-shell">
+          <div class="thumb-strip thumb-strip-4" id="cmp-thumbs" role="group" aria-label="Select comparison object"></div>
+
+          <div class="cmp-baseline-bar-wrap">
+            <span class="cmp-label">Baseline:</span>
+            <div class="baseline-pills" id="cmp-baseline-bar" role="group" aria-label="Select baseline method"></div>
+          </div>
+
+          <div class="cmp-stage-grid">
+            <div class="cmp-viewport-card">
+              <div class="viewport-header">
+                <span class="vp-title vp-ours">PartKey (Ours)</span>
+              </div>
+              <div class="canvas-stage cmp-canvas-stage">
+                <canvas id="cmp-ours-canvas"></canvas>
+                <div class="canvas-loader" id="cmp-ours-loader">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>Loading Ours&hellip;</span>
+                </div>
+                <div class="cmp-input-inset" title="Input image">
+                  <img id="cmp-input-img" src="" alt="Input image" />
+                  <span>Input</span>
+                </div>
+                <button type="button" class="cam-reset-btn" id="cmp-reset-cam" title="Reset camera view">Reset view</button>
+              </div>
+            </div>
+
+            <div class="cmp-viewport-card">
+              <div class="viewport-header">
+                <span class="vp-title" id="cmp-base-title">Baseline</span>
+                <span class="vp-tag" id="cmp-base-tag">Textured</span>
+              </div>
+              <div class="canvas-stage cmp-canvas-stage">
+                <canvas id="cmp-base-canvas"></canvas>
+                <div class="canvas-loader" id="cmp-base-loader">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>Loading baseline&hellip;</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="viewer-toolbar cmp-bottom-toolbar">
+            <div class="explode-control">
+              <label for="cmp-explode">Explode</label>
+              <input type="range" id="cmp-explode" min="0" max="100" value="0" />
+              <span class="explode-val" id="cmp-explode-val">0%</span>
+              <button type="button" class="mini-toggle is-active" id="cmp-auto-btn" aria-pressed="true" title="Auto-rotate and explode">Auto Rotate</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Comparison appearance">
+              <button type="button" class="seg-btn is-active" data-cmp-mode="textured" aria-pressed="true">Textured</button>
+              <button type="button" class="seg-btn" data-cmp-mode="colored" aria-pressed="false">Part Colors</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Interactive Method Diagram -->
-    <section class="section" id="method">
-      <div class="container container-medium">
+    <section class="section section-alt" id="method">
+      <div class="container">
         <div class="section-header">
           <h2 class="section-title">Method</h2>
           <p class="section-subtitle">
-            Click <strong>Attention probe</strong>, <strong>Upsampling probe</strong>, or <strong>Part completion</strong> on the diagram to view details.
+            Click <strong>Attention Probe</strong>, <strong>Upsampling Probe</strong>, or <strong>In-Place Part Completion</strong> on the diagram to view details.
           </p>
         </div>
 
@@ -182,7 +324,7 @@
     </section>
 
     <!-- Quantitative Results Table -->
-    <section class="section section-alt" id="results">
+    <section class="section" id="results">
       <div class="container">
         <div class="section-header">
           <h2 class="section-title">Quantitative Results</h2>
@@ -238,7 +380,7 @@
                       <td class="col-method">TRELLIS.2 + P3-SAM + X-Part<sup>*</sup></td>
                       <td><span class="ann-yes">&check;</span></td>
                       <td>84.0</td><td>0.701</td><td>0.392</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
-                      <td>31.3</td><td>0.941</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
+                      <td>31.3</td><td class="second">0.941</td><td class="na">&mdash;</td><td class="na">&mdash;</td>
                     </tr>
                     <tr>
                       <td class="col-method">TRELLIS.2 + P3-SAM + HoloPart<sup>*</sup></td>
@@ -368,7 +510,7 @@
                 </table>
               </div>
               <p class="table-note">
-                PartKey achieves the best part-level geometry and visual appearance across every metric on PartObjaverse-Tiny without any 3D part annotations.
+                <sup>*</sup> Image-only input (without 2D part masks). &mdash; Untextured geometry-only baseline. CD is Chamfer Distance (&times;10&sup3;); F is F-score at &tau; = 0.05. <strong>Bold</strong> = best, <span class="second">underlined</span> = second best.
               </p>
             </div>
           </div>
@@ -377,8 +519,8 @@
     </section>
 
     <!-- BibTeX -->
-    <section class="section" id="bibtex">
-      <div class="container container-narrow">
+    <section class="section section-alt" id="bibtex">
+      <div class="container">
         <div class="bibtex-header">
           <h2 class="section-title">BibTeX</h2>
           <button class="btn btn-secondary btn-sm" id="copy-bibtex" type="button">
@@ -410,6 +552,7 @@
     </div>
   </div>
 
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=3"></script>
+  <script type="module" src="viewer3d.js?v=10"></script>
 </body>
 </html>
